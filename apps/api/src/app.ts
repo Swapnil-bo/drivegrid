@@ -1,35 +1,7 @@
-import express, { type ErrorRequestHandler } from 'express';
-import { ZodError } from 'zod';
-import { ClashError, DeadlockError, toClashError } from './db/pgErrors.ts';
+import express from 'express';
 import { pool } from './db/pool.ts';
-
-export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next) => {
-  if (res.headersSent) {
-    next(err);
-    return;
-  }
-  const error = toClashError(err) ?? err;
-
-  if (error instanceof ClashError) {
-    res.status(error.status).json(error.toResponse());
-    return;
-  }
-  if (error instanceof DeadlockError) {
-    res.set('Retry-After', '1').status(error.status).json({ error: 'BUSY', message: 'Please retry.' });
-    return;
-  }
-  if (error instanceof ZodError) {
-    res.status(400).json({ error: 'VALIDATION', issues: error.issues });
-    return;
-  }
-  // express.json() sets `status` for malformed or oversized bodies.
-  const status =
-    typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
-      ? error.status
-      : 500;
-  if (status >= 500) console.error(error);
-  res.status(status).json({ error: status >= 500 ? 'INTERNAL' : 'BAD_REQUEST' });
-};
+import { NotFoundError } from './http/errors.ts';
+import { errorHandler } from './middleware/errorHandler.ts';
 
 export function createApp() {
   const app = express();
@@ -41,8 +13,8 @@ export function createApp() {
     res.json({ status: 'ok' });
   });
 
-  app.use((_req, res) => {
-    res.status(404).json({ error: 'NOT_FOUND' });
+  app.use(() => {
+    throw new NotFoundError('No such route.');
   });
   app.use(errorHandler);
   return app;
