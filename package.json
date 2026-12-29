@@ -1,0 +1,14 @@
+{
+  "name": "drivegrid",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "typecheck": "pnpm -r run typecheck",
+    "db:migrate": "pnpm --filter api run migrate",
+    "test:clash": "pnpm --filter api run test:clash",
+    "dev:api": "pnpm --filter api run dev",
+    "dev:web": "pnpm --filter web run dev"
+  }
+}

@@ -1,0 +1,36 @@
+# Optional. Without Docker, use the Homebrew steps in README.md.
+# Host ports 5433/6380 so this never collides with Homebrew on 5432/6379.
+services:
+  postgres:
+    image: postgres:16-alpine
+    mem_limit: 256m
+    command: postgres -c shared_buffers=128MB
+    environment:
+      POSTGRES_USER: drivegrid
+      POSTGRES_PASSWORD: drivegrid
+      POSTGRES_DB: drivegrid
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "drivegrid"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    mem_limit: 128m
+    # maxmemory stays below mem_limit: Redis needs headroom above its data or it gets OOM-killed.
+    command: redis-server --maxmemory 96mb --maxmemory-policy allkeys-lru
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

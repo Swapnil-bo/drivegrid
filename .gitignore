@@ -7,3 +7,6 @@ dist/
 .venv/
 __pycache__/
 .DS_Store
+*.log
+*.tsbuildinfo
+next-env.d.ts
