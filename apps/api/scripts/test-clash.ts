@@ -1,9 +1,10 @@
 // Concurrency torture test for the exclusion constraints.
-// It deliberately takes no drive lock: the database alone has to prevent double-booking.
+// Writers take the drive lock, as the real service will. The lock only orders them:
+// the exclusion constraints are what reject every clash.
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { ClashError, DeadlockError, pgErrorCode } from '../src/db/pgErrors.ts';
-import { createPool, withTransaction, writeTransaction } from '../src/db/pool.ts';
+import { createPool, driveTransaction, withTransaction } from '../src/db/pool.ts';
 
 const ATTEMPTS = 50;
 const at = (time: string) => `2030-01-15T${time}:00+05:30`;
@@ -79,7 +80,8 @@ function cleanup(scope: Scope): Promise<void> {
 }
 
 function book(scope: Scope, who: Who, slot: Slot, onRetry: () => void = () => {}): Promise<string> {
-  return writeTransaction(
+  return driveTransaction(
+    scope.driveId,
     (client) =>
       insertId(
         client,
