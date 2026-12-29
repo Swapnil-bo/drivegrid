@@ -14,7 +14,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "drivegrid"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "drivegrid"]
       interval: 5s
       timeout: 3s
       retries: 10
