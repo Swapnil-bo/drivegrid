@@ -56,3 +56,20 @@ export async function writeTransaction<T>(
     throw toClashError(err) ?? err;
   }
 }
+
+/**
+ * Every change to a drive's schedule goes through here. Locking the drive row first makes
+ * writers take turns, so simultaneous bookings fail cleanly instead of deadlocking.
+ * NO KEY UPDATE still lets other transactions insert rows that reference the drive.
+ */
+export function driveTransaction<T>(
+  driveId: string,
+  work: TxWork<T>,
+  options?: RetryOptions & { db?: pg.Pool },
+): Promise<T> {
+  return writeTransaction(async (client) => {
+    const { rowCount } = await client.query('SELECT 1 FROM drives WHERE id = $1 FOR NO KEY UPDATE', [driveId]);
+    if (rowCount !== 1) throw new Error(`Drive not found: ${driveId}`);
+    return work(client);
+  }, options);
+}
