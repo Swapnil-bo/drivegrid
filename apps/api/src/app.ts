@@ -2,10 +2,12 @@ import express from 'express';
 import { env, type Env } from './config/env.ts';
 import { pool } from './db/pool.ts';
 import { NotFoundError } from './http/errors.ts';
+import { requireAuth, requireDriveOwnership, requireRole } from './middleware/auth.ts';
 import { requireTrustedOrigin } from './middleware/csrf.ts';
 import { errorHandler } from './middleware/errorHandler.ts';
 import { createGoogleProvider, type GoogleProvider } from './modules/auth/google.ts';
 import { googleRouter } from './modules/auth/googleRoutes.ts';
+import { acceptInviteRouter, driveInviteRouter } from './modules/auth/inviteRoutes.ts';
 import { authRouter } from './modules/auth/routes.ts';
 
 export function createApp(config: Env = env, google: GoogleProvider | null = createGoogleProvider(config)) {
@@ -22,6 +24,14 @@ export function createApp(config: Env = env, google: GoogleProvider | null = cre
   });
   app.use('/auth', authRouter({ devLogin: config.NODE_ENV !== 'production' }));
   app.use('/auth/google', googleRouter(google, config));
+  app.use('/auth/invites', acceptInviteRouter());
+  app.use(
+    '/drives/:id/invites',
+    requireAuth,
+    requireRole('admin'),
+    requireDriveOwnership,
+    driveInviteRouter(config.WEB_ORIGIN),
+  );
 
   app.use(() => {
     throw new NotFoundError('No such route.');
