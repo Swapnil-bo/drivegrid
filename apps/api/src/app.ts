@@ -1,17 +1,24 @@
 import express from 'express';
+import { env, type Env } from './config/env.ts';
 import { pool } from './db/pool.ts';
 import { NotFoundError } from './http/errors.ts';
+import { requireTrustedOrigin } from './middleware/csrf.ts';
 import { errorHandler } from './middleware/errorHandler.ts';
+import { authRouter } from './modules/auth/routes.ts';
 
-export function createApp() {
+export function createApp(config: Env = env) {
   const app = express();
   app.disable('x-powered-by');
+  app.locals.secureCookies = config.NODE_ENV === 'production';
+
+  app.use(requireTrustedOrigin(config.WEB_ORIGIN));
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', async (_req, res) => {
     await pool.query('SELECT 1');
     res.json({ status: 'ok' });
   });
+  app.use('/auth', authRouter({ devLogin: config.NODE_ENV !== 'production' }));
 
   app.use(() => {
     throw new NotFoundError('No such route.');
