@@ -63,13 +63,15 @@ export async function resolveSession(token: string): Promise<{ user: SessionUser
   return { user, refreshed: stale };
 }
 
-export function readSessionToken(req: Request): string | undefined {
+export function readCookie(req: Request, wanted: string): string | undefined {
   for (const pair of req.headers.cookie?.split(';') ?? []) {
     const [name, value] = pair.trim().split('=');
-    if (name === COOKIE && value) return value;
+    if (name === wanted && value) return value;
   }
   return undefined;
 }
+
+export const readSessionToken = (req: Request): string | undefined => readCookie(req, COOKIE);
 
 const cookieOptions = (res: Response): CookieOptions => ({
   httpOnly: true,

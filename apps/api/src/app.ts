@@ -4,9 +4,11 @@ import { pool } from './db/pool.ts';
 import { NotFoundError } from './http/errors.ts';
 import { requireTrustedOrigin } from './middleware/csrf.ts';
 import { errorHandler } from './middleware/errorHandler.ts';
+import { createGoogleProvider, type GoogleProvider } from './modules/auth/google.ts';
+import { googleRouter } from './modules/auth/googleRoutes.ts';
 import { authRouter } from './modules/auth/routes.ts';
 
-export function createApp(config: Env = env) {
+export function createApp(config: Env = env, google: GoogleProvider | null = createGoogleProvider(config)) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.secureCookies = config.NODE_ENV === 'production';
@@ -19,6 +21,7 @@ export function createApp(config: Env = env) {
     res.json({ status: 'ok' });
   });
   app.use('/auth', authRouter({ devLogin: config.NODE_ENV !== 'production' }));
+  app.use('/auth/google', googleRouter(google, config));
 
   app.use(() => {
     throw new NotFoundError('No such route.');

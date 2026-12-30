@@ -10,11 +10,13 @@
     "test:clash": "tsx scripts/test-clash.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "seed:dev": "tsx scripts/seed-dev.ts"
+    "seed:dev": "tsx scripts/seed-dev.ts",
+    "create-admin": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
     "@drivegrid/shared": "workspace:*",
     "express": "5.3.0",
+    "google-auth-library": "11.4.1",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },
