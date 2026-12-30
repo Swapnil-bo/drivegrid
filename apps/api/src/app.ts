@@ -9,6 +9,8 @@ import { createGoogleProvider, type GoogleProvider } from './modules/auth/google
 import { googleRouter } from './modules/auth/googleRoutes.ts';
 import { acceptInviteRouter, driveInviteRouter } from './modules/auth/inviteRoutes.ts';
 import { authRouter } from './modules/auth/routes.ts';
+import { companyRouter } from './modules/companies/routes.ts';
+import { driveRouter } from './modules/drives/routes.ts';
 
 export function createApp(config: Env = env, google: GoogleProvider | null = createGoogleProvider(config)) {
   const app = express();
@@ -32,6 +34,8 @@ export function createApp(config: Env = env, google: GoogleProvider | null = cre
     requireDriveOwnership,
     driveInviteRouter(config.WEB_ORIGIN),
   );
+  app.use('/drives', requireAuth, driveRouter());
+  app.use('/companies', requireAuth, companyRouter());
 
   app.use(() => {
     throw new NotFoundError('No such route.');
