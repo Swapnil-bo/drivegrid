@@ -13,6 +13,14 @@ export const timeSlotSchema = z
   });
 export type TimeSlot = z.infer<typeof timeSlotSchema>;
 
+export const createInterviewSchema = timeSlotSchema.safeExtend({
+  roundId: z.uuid(),
+  studentId: z.uuid(),
+  panelId: z.uuid(),
+  roomId: z.uuid(),
+});
+export type CreateInterviewInput = z.infer<typeof createInterviewSchema>;
+
 export const interviewSchema = z.object({
   id: z.uuid(),
   driveId: z.uuid(),
@@ -31,5 +39,16 @@ export const clashResponseSchema = z.object({
   error: z.literal('CLASH'),
   resource: z.enum(CLASH_RESOURCES),
   message: z.string(),
+  conflictingInterviewId: z.uuid().optional(),
 });
 export type ClashResponse = z.infer<typeof clashResponseSchema>;
+
+/** An interview as GET /drives/:id/schedule lists it, with the names a screen needs. */
+export const scheduleEntrySchema = interviewSchema.extend({
+  companyName: z.string(),
+  roundName: z.string(),
+  panelName: z.string(),
+  roomName: z.string(),
+  studentName: z.string(),
+});
+export type ScheduleEntry = z.infer<typeof scheduleEntrySchema>;

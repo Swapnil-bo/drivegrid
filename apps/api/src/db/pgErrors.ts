@@ -25,14 +25,22 @@ export class ClashError extends Error {
   readonly status = 409;
   readonly resource: ClashResource;
 
-  constructor(resource: ClashResource, options?: ErrorOptions) {
+  readonly conflictingInterviewId: string | undefined;
+
+  constructor(resource: ClashResource, options?: ErrorOptions & { conflictingInterviewId?: string | undefined }) {
     super(`This time overlaps another interview for the same ${resource}.`, options);
     this.resource = resource;
+    this.conflictingInterviewId = options?.conflictingInterviewId;
   }
 
   /** Safe for clients. The Postgres detail (which describes the other booking) stays in `cause`. */
   toResponse(): ClashResponse {
-    return { error: 'CLASH', resource: this.resource, message: this.message };
+    return {
+      error: 'CLASH',
+      resource: this.resource,
+      message: this.message,
+      ...(this.conflictingInterviewId && { conflictingInterviewId: this.conflictingInterviewId }),
+    };
   }
 }
 
