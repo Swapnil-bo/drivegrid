@@ -69,7 +69,7 @@ export interface RetryOptions {
 
 export async function withDeadlockRetry<T>(
   operation: () => Promise<T>,
-  { maxRetries = 3, baseDelayMs = 50, onRetry }: RetryOptions = {},
+  { maxRetries = 2, baseDelayMs = 50, onRetry }: RetryOptions = {},
 ): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {

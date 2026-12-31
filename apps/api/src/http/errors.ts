@@ -26,7 +26,10 @@ export class GoneError extends HttpError {
   constructor(message = 'This is no longer available.') { super(410, 'GONE', message); }
 }
 export class VersionConflictError extends HttpError {
-  constructor(message = 'Someone else changed this. Reload and try again.') {
-    super(412, 'VERSION_CONFLICT', message);
+  readonly details: { interviewId: string; currentVersion: number } | undefined;
+
+  constructor(details?: { interviewId: string; currentVersion: number }) {
+    super(412, 'VERSION_CONFLICT', 'Someone else changed this. Reload and try again.');
+    this.details = details;
   }
 }

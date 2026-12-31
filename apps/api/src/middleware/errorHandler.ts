@@ -1,7 +1,7 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { ClashError, DeadlockError, pgErrorCode, toClashError } from '../db/pgErrors.ts';
-import { HttpError } from '../http/errors.ts';
+import { HttpError, VersionConflictError } from '../http/errors.ts';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -23,6 +23,10 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next)
   }
   if (error instanceof DeadlockError) {
     res.set('Retry-After', '1').status(error.status).json({ error: 'BUSY', message: 'Please retry.' });
+    return;
+  }
+  if (error instanceof VersionConflictError) {
+    res.status(error.status).json({ error: error.code, message: error.message, ...error.details });
     return;
   }
   if (error instanceof HttpError) {

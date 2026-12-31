@@ -21,6 +21,41 @@ export const createInterviewSchema = timeSlotSchema.safeExtend({
 });
 export type CreateInterviewInput = z.infer<typeof createInterviewSchema>;
 
+export const updateInterviewSchema = z
+  .strictObject({
+    startsAt: z.iso.datetime({ offset: true }),
+    endsAt: z.iso.datetime({ offset: true }),
+    panelId: z.uuid(),
+    roomId: z.uuid(),
+    status: z.enum(INTERVIEW_STATUSES),
+  })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Nothing to change' })
+  .refine((body) => (body.startsAt === undefined) === (body.endsAt === undefined), {
+    message: 'Send startsAt and endsAt together',
+    path: ['endsAt'],
+  })
+  .refine((body) => !body.startsAt || !body.endsAt || Date.parse(body.endsAt) > Date.parse(body.startsAt), {
+    message: 'endsAt must be after startsAt',
+    path: ['endsAt'],
+  });
+export type UpdateInterviewInput = z.infer<typeof updateInterviewSchema>;
+
+export const SWAP_MODES = ['time', 'room', 'panel', 'all'] as const;
+export const swapInterviewsSchema = z
+  .object({
+    interviewAId: z.uuid(),
+    versionA: z.int().positive(),
+    interviewBId: z.uuid(),
+    versionB: z.int().positive(),
+    swapMode: z.enum(SWAP_MODES),
+  })
+  .refine((body) => body.interviewAId.toLowerCase() !== body.interviewBId.toLowerCase(), {
+    message: 'Choose two different interviews',
+    path: ['interviewBId'],
+  });
+export type SwapInterviewsInput = z.infer<typeof swapInterviewsSchema>;
+
 export const interviewSchema = z.object({
   id: z.uuid(),
   driveId: z.uuid(),

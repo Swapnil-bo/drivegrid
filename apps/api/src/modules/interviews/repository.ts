@@ -28,11 +28,11 @@ const RESOURCE_COLUMN = { student: 'student_id', panel: 'panel_id', room: 'room_
 /**
  * Runs a write and, if an exclusion constraint rejects it, adds the id of the interview in the way.
  * The savepoint keeps the transaction usable for that lookup. The constraint is still what
- * prevents the double booking; the lookup only describes it.
+ * prevents the double booking; the lookup only describes it. A swap passes both of its targets.
  */
 export async function withClashDiagnostics<T>(
   client: pg.PoolClient,
-  wanted: Occupancy,
+  wanted: Occupancy[],
   write: () => Promise<T>,
 ): Promise<T> {
   await client.query('SAVEPOINT clash_check');
@@ -44,15 +44,20 @@ export async function withClashDiagnostics<T>(
     const clash = toClashError(err);
     if (!clash) throw err;
     await client.query('ROLLBACK TO SAVEPOINT clash_check');
-    const holder = { student: wanted.studentId, panel: wanted.panelId, room: wanted.roomId }[clash.resource];
-    const { rows } = await client.query<{ id: string }>(
-      `SELECT id FROM interviews
-        WHERE ${RESOURCE_COLUMN[clash.resource]} = $1 AND status <> 'cancelled'
-          AND during && tstzrange($2, $3, '[)') AND id IS DISTINCT FROM $4
-        ORDER BY lower(during) LIMIT 1`,
-      [holder, wanted.startsAt, wanted.endsAt, wanted.interviewId ?? null],
-    );
-    throw new ClashError(clash.resource, { cause: err, conflictingInterviewId: rows[0]?.id });
+    const own = wanted.flatMap((target) => target.interviewId ?? []);
+    for (const target of wanted) {
+      const holder = { student: target.studentId, panel: target.panelId, room: target.roomId }[clash.resource];
+      const { rows } = await client.query<{ id: string }>(
+        `SELECT id FROM interviews
+          WHERE ${RESOURCE_COLUMN[clash.resource]} = $1 AND status <> 'cancelled'
+            AND during && tstzrange($2, $3, '[)') AND id <> ALL($4::uuid[])
+          ORDER BY lower(during) LIMIT 1`,
+        [holder, target.startsAt, target.endsAt, own],
+      );
+      if (rows[0]) throw new ClashError(clash.resource, { cause: err, conflictingInterviewId: rows[0].id });
+    }
+    // No third interview is in the way, so the two swapped ones overlap each other.
+    throw new ClashError(clash.resource, { cause: err, conflictingInterviewId: wanted[1]?.interviewId });
   }
 }
 

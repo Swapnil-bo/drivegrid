@@ -1,11 +1,10 @@
 import type { CreateInterviewInput, Interview } from '@drivegrid/shared';
 import { appendDriveEvent } from '../../db/events.ts';
 import { driveTransaction } from '../../db/pool.ts';
-import { ConflictError, HttpError } from '../../http/errors.ts';
+import { ConflictError } from '../../http/errors.ts';
 import { one } from '../drives/changeDrive.ts';
+import { assertPlacement, invalid } from './placement.ts';
 import { INTERVIEW_COLUMNS, toInterview, withClashDiagnostics, writeAudit, type InterviewRow } from './repository.ts';
-
-const invalid = (code: string, message: string) => new HttpError(422, code, message);
 
 export function bookInterview(driveId: string, actorId: string, input: CreateInterviewInput): Promise<Interview> {
   const { roundId, studentId, panelId, roomId, startsAt, endsAt } = input;
@@ -29,16 +28,7 @@ export function bookInterview(driveId: string, actorId: string, input: CreateInt
     const companyId = rounds[0]?.companyId;
     if (!companyId) throw invalid('UNKNOWN_ROUND', 'That round is not part of this drive.');
 
-    const { rows: panels } = await client.query<{ inHours: boolean }>(
-      `SELECT $3::timestamptz >= available_from AND $4::timestamptz <= available_to AS "inHours"
-         FROM panels WHERE id = $1 AND company_id = $2`,
-      [panelId, companyId, startsAt, endsAt],
-    );
-    if (!panels[0]) throw invalid('UNKNOWN_PANEL', "That panel does not belong to the round's company.");
-    if (!panels[0].inHours) throw invalid('OUTSIDE_PANEL_HOURS', 'The panel is not available for that whole slot.');
-
-    const room = await client.query('SELECT 1 FROM rooms WHERE id = $1 AND drive_id = $2', [roomId, driveId]);
-    if (room.rowCount !== 1) throw invalid('UNKNOWN_ROOM', 'That room is not part of this drive.');
+    await assertPlacement(client, { driveId, companyId, panelId, roomId, startsAt, endsAt });
 
     const { rows: shortlists } = await client.query<{ id: string; status: string }>(
       `SELECT s.id, s.status FROM shortlists s JOIN users u ON u.id = s.student_id
@@ -59,7 +49,7 @@ export function bookInterview(driveId: string, actorId: string, input: CreateInt
     );
     if (existing.rowCount) throw new ConflictError('This student already has an interview for this round.');
 
-    const row = await withClashDiagnostics(client, { studentId, panelId, roomId, startsAt, endsAt }, () =>
+    const row = await withClashDiagnostics(client, [{ studentId, panelId, roomId, startsAt, endsAt }], () =>
       one<InterviewRow>(
         client,
         `INSERT INTO interviews AS i (drive_id, company_id, round_id, student_id, panel_id, room_id, during)
