@@ -17,6 +17,13 @@ export function createPool(overrides: pg.PoolConfig = {}): pg.Pool {
 
 export const pool = createPool();
 
+const commitHooks = new WeakMap<pg.PoolClient, (() => void)[]>();
+
+/** Runs `hook` only if this client's current transaction commits. */
+export function afterCommit(client: pg.PoolClient, hook: () => void): void {
+  commitHooks.get(client)?.push(hook);
+}
+
 export type TxWork<T> = (client: pg.PoolClient) => Promise<T>;
 
 export async function withTransaction<T>(work: TxWork<T>, db: pg.Pool = pool): Promise<T> {
@@ -24,12 +31,15 @@ export async function withTransaction<T>(work: TxWork<T>, db: pg.Pool = pool): P
   let broken = false;
   try {
     await client.query('BEGIN');
+    const hooks: (() => void)[] = [];
+    commitHooks.set(client, hooks);
     const result = await work(client);
     const commit = await client.query('COMMIT');
     // Postgres answers COMMIT with ROLLBACK if a failed statement was swallowed inside `work`.
     if (commit.command === 'ROLLBACK') {
       throw new Error('Transaction rolled back: a statement failed and its error was ignored');
     }
+    for (const hook of hooks) hook();
     return result;
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {
@@ -37,6 +47,7 @@ export async function withTransaction<T>(work: TxWork<T>, db: pg.Pool = pool): P
     });
     throw err;
   } finally {
+    commitHooks.delete(client);
     client.release(broken);
   }
 }

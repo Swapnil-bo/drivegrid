@@ -1,6 +1,5 @@
 import type { Interview, InterviewStatus } from '@drivegrid/shared';
 import type pg from 'pg';
-import { appendDriveEvent } from '../../db/events.ts';
 import { pool } from '../../db/pool.ts';
 import { ConflictError, NotFoundError, VersionConflictError } from '../../http/errors.ts';
 import type { SessionUser } from '../auth/sessions.ts';
@@ -56,23 +55,12 @@ export async function saveInterview(client: pg.PoolClient, next: Interview): Pro
   return toInterview(rows[0]);
 }
 
-/** The audit row and the ordered event, in the caller's transaction. */
-export async function recordChange(
+export async function auditChange(
   client: pg.PoolClient,
   actorId: string,
   action: 'interview.updated' | 'interview.swapped',
   before: Interview,
   after: Interview,
 ): Promise<void> {
-  const { driveId, id, version, companyId, studentId, panelId } = after;
-  await writeAudit(client, { driveId, actorId, action, interviewId: id, before, after });
-  // previousPanelId lets fanout tell the panel that lost the interview.
-  await appendDriveEvent(client, driveId, actorId, action, {
-    id,
-    version,
-    companyId,
-    studentId,
-    panelId,
-    previousPanelId: before.panelId,
-  });
+  await writeAudit(client, { driveId: after.driveId, actorId, action, interviewId: after.id, before, after });
 }

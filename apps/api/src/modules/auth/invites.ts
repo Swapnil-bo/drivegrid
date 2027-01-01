@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { appendDriveEvent } from '../../db/events.ts';
+import { appendDriveEvent } from '../events/eventStore.ts';
 import { driveTransaction, pool } from '../../db/pool.ts';
 import { ConflictError, GoneError, HttpError, NotFoundError } from '../../http/errors.ts';
 import { createSession, hashToken, revokeSession } from './sessions.ts';
@@ -29,9 +29,11 @@ export async function createInvite(driveId: string, adminId: string, invite: New
        RETURNING expires_at AS "expiresAt"`,
       [hashToken(token), invite.email, invite.role, invite.companyId, panelId, adminId, invite.expiresInHours],
     );
-    await appendDriveEvent(client, driveId, adminId, 'invite.created', {
-      companyId: invite.companyId,
-      role: invite.role,
+    await appendDriveEvent(client, {
+      driveId,
+      actorId: adminId,
+      type: 'invite.created',
+      payload: { companyId: invite.companyId, role: invite.role },
     });
     return rows[0]?.expiresAt;
   });
@@ -87,9 +89,11 @@ export async function acceptInvite(token: string, name: string, previousSession:
     } else {
       await client.query('UPDATE panels SET user_id = $1 WHERE id = $2', [user.id, invite.panelId]);
     }
-    await appendDriveEvent(client, driveId, user.id, 'invite.accepted', {
-      companyId: invite.companyId,
-      role: invite.role,
+    await appendDriveEvent(client, {
+      driveId,
+      actorId: user.id,
+      type: 'invite.accepted',
+      payload: { companyId: invite.companyId, role: invite.role },
     });
     if (previousSession) await revokeSession(client, previousSession);
     return { user: { id: user.id, role: invite.role }, sessionToken: await createSession(client, user.id) };

@@ -44,7 +44,7 @@ describe('manual booking', () => {
     const { id } = res.body.interview;
     const audit = await pool.query('SELECT action FROM audit_logs WHERE entity_id = $1', [id]);
     expect(audit.rows).toEqual([{ action: 'interview.created' }]);
-    const events = await pool.query(`SELECT 1 FROM drive_events WHERE payload->>'id' = $1`, [id]);
+    const events = await pool.query(`SELECT 1 FROM drive_events WHERE payload->'interviews'->0->>'id' = $1`, [id]);
     expect(events.rowCount).toBe(1);
   });
 

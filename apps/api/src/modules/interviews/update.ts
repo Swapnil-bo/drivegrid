@@ -3,7 +3,8 @@ import type pg from 'pg';
 import { driveTransaction } from '../../db/pool.ts';
 import { ConflictError, NotFoundError } from '../../http/errors.ts';
 import type { SessionUser } from '../auth/sessions.ts';
-import { assertVersion, driveOfInterviews, lockInterviews, MOVABLE, recordChange, saveInterview } from './mutation.ts';
+import { appendInterviewEvent } from '../events/eventStore.ts';
+import { assertVersion, driveOfInterviews, auditChange, lockInterviews, MOVABLE, saveInterview } from './mutation.ts';
 import { assertPlacement } from './placement.ts';
 import { withClashDiagnostics } from './repository.ts';
 
@@ -71,7 +72,10 @@ export async function updateInterview(
       () => saveInterview(client, next),
     );
     await syncShortlist(client, after);
-    await recordChange(client, user.id, 'interview.updated', before, after);
+    await auditChange(client, user.id, 'interview.updated', before, after);
+    const cancelled = after.status === 'cancelled' && before.status !== 'cancelled';
+    const type = cancelled ? 'INTERVIEW_CANCELLED' : 'INTERVIEW_UPDATED';
+    await appendInterviewEvent(client, user.id, type, [{ before, after }]);
     return after;
   });
 }

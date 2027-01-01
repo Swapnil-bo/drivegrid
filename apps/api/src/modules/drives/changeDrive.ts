@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { appendDriveEvent } from '../../db/events.ts';
+import { appendDriveEvent } from '../events/eventStore.ts';
 import { driveTransaction } from '../../db/pool.ts';
 import { ConflictError, NotFoundError } from '../../http/errors.ts';
 
@@ -24,7 +24,7 @@ export function changeDrive<T extends { id: string }>(
     const { status } = await one<{ status: string }>(client, 'SELECT status FROM drives WHERE id = $1', [driveId]);
     if (status === 'completed' || status === 'cancelled') throw new ConflictError(`This drive is ${status}.`);
     const row = await write(client);
-    await appendDriveEvent(client, driveId, actorId, type, { id: row.id });
+    await appendDriveEvent(client, { driveId, actorId, type, payload: { id: row.id } });
     return row;
   });
 }

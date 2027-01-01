@@ -1,6 +1,7 @@
 import { createApp } from './app.ts';
 import { env } from './config/env.ts';
 import { pool } from './db/pool.ts';
+import { closeBus } from './modules/events/bus.ts';
 
 const server = createApp().listen(env.PORT, (error) => {
   if (error) throw error;
@@ -9,6 +10,7 @@ const server = createApp().listen(env.PORT, (error) => {
 
 function shutdown(): void {
   server.close(() => {
+    closeBus();
     void pool.end().then(() => process.exit(0));
   });
 }

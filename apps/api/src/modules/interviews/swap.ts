@@ -2,7 +2,8 @@ import type { Interview, SwapInterviewsInput } from '@drivegrid/shared';
 import { driveTransaction } from '../../db/pool.ts';
 import { ConflictError, NotFoundError } from '../../http/errors.ts';
 import type { SessionUser } from '../auth/sessions.ts';
-import { assertVersion, driveOfInterviews, lockInterviews, MOVABLE, recordChange, saveInterview } from './mutation.ts';
+import { appendInterviewEvent } from '../events/eventStore.ts';
+import { assertVersion, driveOfInterviews, auditChange, lockInterviews, MOVABLE, saveInterview } from './mutation.ts';
 import { assertPlacement } from './placement.ts';
 import { withClashDiagnostics } from './repository.ts';
 
@@ -53,8 +54,10 @@ export async function swapInterviews(user: SessionUser, input: SwapInterviewsInp
     );
 
     for (const [index, { before }] of pairs.entries()) {
-      await recordChange(client, user.id, 'interview.swapped', before, saved[index]!);
+      await auditChange(client, user.id, 'interview.swapped', before, saved[index]!);
     }
+    const changes = pairs.map(({ before }, index) => ({ before, after: saved[index]! }));
+    await appendInterviewEvent(client, user.id, 'INTERVIEWS_SWAPPED', changes);
     return saved;
   });
 }

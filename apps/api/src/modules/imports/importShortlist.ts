@@ -1,6 +1,6 @@
 import type { ImportMode, ImportResult, ImportRowError } from '@drivegrid/shared';
 import type pg from 'pg';
-import { appendDriveEvent } from '../../db/events.ts';
+import { appendDriveEvent } from '../events/eventStore.ts';
 import { driveTransaction } from '../../db/pool.ts';
 import { ConflictError } from '../../http/errors.ts';
 import { one } from '../drives/changeDrive.ts';
@@ -106,7 +106,7 @@ export function importShortlist(
         [driveId, actorId, summary],
       );
       // Counts only: no student data in the event stream.
-      await appendDriveEvent(client, driveId, actorId, 'shortlist.imported', summary);
+      await appendDriveEvent(client, { driveId, actorId, type: 'shortlist.imported', payload: summary });
     }
     return { importedCount, skippedCount: parsed.total - importedCount, errors };
   });

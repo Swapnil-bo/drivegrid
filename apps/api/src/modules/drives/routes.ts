@@ -1,7 +1,7 @@
 import { DRIVE_STATUSES, type DriveStatus } from '@drivegrid/shared';
 import { Router } from 'express';
 import { z } from 'zod';
-import { appendDriveEvent } from '../../db/events.ts';
+import { appendDriveEvent } from '../events/eventStore.ts';
 import { driveTransaction, pool, withTransaction } from '../../db/pool.ts';
 import { ConflictError } from '../../http/errors.ts';
 import { currentUser, requireDriveAccess, requireDriveOwnership, requireRole } from '../../middleware/auth.ts';
@@ -42,7 +42,7 @@ export function driveRouter(): Router {
          RETURNING ${COLUMNS}`,
         [user.collegeDomain, body.name, body.date],
       );
-      await appendDriveEvent(client, row.id, user.id, 'drive.created', { id: row.id });
+      await appendDriveEvent(client, { driveId: row.id, actorId: user.id, type: 'drive.created', payload: { id: row.id } });
       return row;
     });
     res.status(201).json({ drive });
@@ -77,9 +77,11 @@ export function driveRouter(): Router {
         id,
         status,
       ]);
-      await appendDriveEvent(client, id, currentUser(req).id, 'drive.status_changed', {
-        from: current.status,
-        to: status,
+      await appendDriveEvent(client, {
+        driveId: id,
+        actorId: currentUser(req).id,
+        type: 'drive.status_changed',
+        payload: { from: current.status, to: status },
       });
       return row;
     });

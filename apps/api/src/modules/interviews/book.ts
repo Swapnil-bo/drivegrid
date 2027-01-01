@@ -1,5 +1,5 @@
 import type { CreateInterviewInput, Interview } from '@drivegrid/shared';
-import { appendDriveEvent } from '../../db/events.ts';
+import { appendInterviewEvent } from '../events/eventStore.ts';
 import { driveTransaction } from '../../db/pool.ts';
 import { ConflictError } from '../../http/errors.ts';
 import { one } from '../drives/changeDrive.ts';
@@ -69,14 +69,7 @@ export function bookInterview(driveId: string, actorId: string, input: CreateInt
       before: null,
       after: interview,
     });
-    // Ids only: this payload will be streamed, and fanout filters on them.
-    await appendDriveEvent(client, driveId, actorId, 'interview.created', {
-      id: interview.id,
-      version: interview.version,
-      companyId,
-      studentId,
-      panelId,
-    });
+    await appendInterviewEvent(client, actorId, 'INTERVIEW_CREATED', [{ after: interview }]);
     return interview;
   });
 }
