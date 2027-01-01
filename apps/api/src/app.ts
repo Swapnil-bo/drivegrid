@@ -13,6 +13,7 @@ import { companyRouter } from './modules/companies/routes.ts';
 import { driveRouter } from './modules/drives/routes.ts';
 import { driveStreamRouter } from './modules/events/routes.ts';
 import { driveImportRouter } from './modules/imports/routes.ts';
+import { driveSolveRouter } from './modules/solveJobs/routes.ts';
 import { driveScheduleRouter, interviewRouter } from './modules/interviews/routes.ts';
 
 export function createApp(config: Env = env, google: GoogleProvider | null = createGoogleProvider(config)) {
@@ -37,7 +38,7 @@ export function createApp(config: Env = env, google: GoogleProvider | null = cre
     requireDriveOwnership,
     driveInviteRouter(config.WEB_ORIGIN),
   );
-  app.use('/drives', requireAuth, driveRouter(), driveScheduleRouter(), driveImportRouter(), driveStreamRouter());
+  app.use('/drives', requireAuth, driveRouter(), driveScheduleRouter(), driveImportRouter(), driveStreamRouter(), driveSolveRouter());
   app.use('/interviews', requireAuth, interviewRouter());
   app.use('/companies', requireAuth, companyRouter());
 

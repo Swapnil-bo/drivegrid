@@ -61,6 +61,15 @@ export async function subscribeToDrive(driveId: string, wake: () => void): Promi
   };
 }
 
+export const SOLVER_QUEUE = 'solver:queue';
+
+/** A lost nudge only delays the job until the worker's next poll. */
+export function wakeSolverWorkers(): void {
+  connection()
+    .lpush(SOLVER_QUEUE, '1')
+    .catch((err: Error) => console.error('[redis] could not wake the solver:', err.message));
+}
+
 export function closeBus(): void {
   publisher?.disconnect();
   subscriber?.disconnect();

@@ -15,6 +15,9 @@ export const envSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
   SSE_HEARTBEAT_MS: z.coerce.number().int().min(100).default(20_000),
+  // inline: solve on a thread inside the API. worker: a separate "pnpm worker" process does it.
+  SOLVER_MODE: z.enum(['inline', 'worker']).default('inline'),
+  SOLVER_TIME_MS: z.coerce.number().int().min(100).max(30_000).default(1500),
   PG_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   WEB_ORIGIN: z.url().default('http://localhost:3000').transform((url) => new URL(url).origin),
