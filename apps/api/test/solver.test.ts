@@ -22,7 +22,7 @@ const small = (over: Partial<SolveInput> = {}): SolveInput => ({
 });
 const want = (studentId: string, roundId: string, priorityWeight = 1) => ({ studentId, roundId, priorityWeight });
 const starts = (input: SolveInput) =>
-  solve(input).placements.map((p) => `${p.studentId}:${p.roundId}@${p.startsAt.slice(11, 16)}`).sort();
+  solve(input, { maxIterations: 0 }).placements.map((p) => `${p.studentId}:${p.roundId}@${p.startsAt.slice(11, 16)}`).sort();
 
 describe('greedy solver', () => {
   it('orders rounds and keeps the buffer, even when the later round weighs more', () => {
@@ -44,7 +44,7 @@ describe('greedy solver', () => {
     ];
     const input = small({ pinned, shortlists: [want('a', 'r1'), want('z', 'r2')] });
     expect(starts(input)).toEqual(['a:r1@09:45', 'z:r2@10:15']);
-    expect(findViolations(input, solve(input).placements)).toEqual([]);
+    expect(findViolations(input, solve(input, { maxIterations: 0 }).placements)).toEqual([]);
   });
 
   it('respects panel hours and never skips a round', () => {
@@ -61,7 +61,6 @@ describe('greedy solver', () => {
     expect(findViolations(input, result.placements)).toEqual([]);
     expect(result.placements.length + result.unplaced.length).toBe(input.shortlists.length);
     expect(result.stats.runtimeMs).toBeLessThan(2000);
-    console.log('greedy', result.stats);
   });
 
   it('has a checker that really catches bad schedules', () => {

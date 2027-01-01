@@ -17,21 +17,22 @@ export function greedyOrder(tasks: Task[]): Task[] {
     );
 }
 
+export function whyUnplaced(model: Model, t: Task): UnplacedReason {
+  if (t.before.some((earlier) => !earlier.slot)) return 'PREVIOUS_ROUND_UNPLACED';
+  if (!model.panelsOf.has(t.companyId)) return 'NO_PANEL';
+  return model.rooms.length === 0 ? 'NO_ROOM' : 'NO_FREE_SLOT';
+}
+
 /** Places what it can. A later round is only placed once every earlier one has a slot. */
-export function greedy(model: Model): Map<Task, UnplacedReason> {
-  const unplaced = new Map<Task, UnplacedReason>();
+export function greedy(model: Model): void {
+  const visited = new Set<Task>();
   const visit = (t: Task): void => {
-    if (t.slot || unplaced.has(t)) return;
+    if (t.slot || visited.has(t)) return;
+    visited.add(t);
     for (const earlier of t.before) visit(earlier);
-    if (t.before.some((earlier) => !earlier.slot)) {
-      unplaced.set(t, 'PREVIOUS_ROUND_UNPLACED');
-      return;
-    }
+    if (t.before.some((earlier) => !earlier.slot)) return;
     const slot = findSlot(model, t);
     if (slot) occupy(model, t, slot, 1);
-    else if (!model.panelsOf.has(t.companyId)) unplaced.set(t, 'NO_PANEL');
-    else unplaced.set(t, model.rooms.length === 0 ? 'NO_ROOM' : 'NO_FREE_SLOT');
   };
   for (const t of greedyOrder(model.tasks)) visit(t);
-  return unplaced;
 }

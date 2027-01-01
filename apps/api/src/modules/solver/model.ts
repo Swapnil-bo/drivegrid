@@ -82,6 +82,9 @@ export function buildModel(input: SolveInput) {
     rooms: new Grid(rooms.length, slots),
   };
 
+  /** Each student's pinned bookings inside the window, from any drive or round. */
+  const fixed: { start: number; length: number }[][] = studentIds.map(() => []);
+
   const tasks = new Map<string, Task>();
   const task = (studentId: string, roundId: string, weight: number): Task => {
     const round = rounds.get(roundId);
@@ -111,6 +114,7 @@ export function buildModel(input: SolveInput) {
     const start = toSlot(p.startsAt, Math.floor);
     const length = toSlot(p.endsAt, Math.ceil) - start;
     grids.students.add(students.get(p.studentId)!, start, length, 1);
+    if (start < slots && start + length > 0) fixed[students.get(p.studentId)!]!.push({ start, length });
     const panel = panelIndex.get(p.panelId);
     const room = roomIndex.get(p.roomId);
     if (panel !== undefined) grids.panels.add(panel, start, length, 1);
@@ -121,6 +125,8 @@ export function buildModel(input: SolveInput) {
       tasks.set(key, { ...fixed, length, pinned: true, slot: { start, panel: panel ?? -1, room: room ?? -1 } });
     }
   }
+
+  const load = panels.map((_, i) => grids.panels.used(i));
 
   const chains = new Map<string, Task[]>();
   for (const t of tasks.values()) {
@@ -155,6 +161,8 @@ export function buildModel(input: SolveInput) {
     panelsOf,
     rooms,
     grids,
+    load,
+    fixed,
     placement,
   };
 }
@@ -166,6 +174,7 @@ export function occupy(model: Model, t: Task, slot: Slot, delta: 1 | -1): void {
   model.grids.students.add(t.student, slot.start, t.length, delta);
   model.grids.panels.add(slot.panel, slot.start, t.length, delta);
   model.grids.rooms.add(slot.room, slot.start, t.length, delta);
+  model.load[slot.panel]! += delta * t.length;
   t.slot = delta === 1 ? slot : null;
 }
 
@@ -186,7 +195,7 @@ export function startRange(model: Model, t: Task): { min: number; max: number } 
 export function findSlot(model: Model, t: Task): Slot | null {
   const { min, max } = startRange(model, t);
   const candidates = (model.panelsOf.get(t.companyId) ?? [])
-    .map((panel) => ({ panel, load: model.grids.panels.used(panel) }))
+    .map((panel) => ({ panel, load: model.load[panel]! }))
     .sort((a, b) => a.load - b.load || a.panel - b.panel);
 
   for (let start = min; start <= max; start += 1) {
