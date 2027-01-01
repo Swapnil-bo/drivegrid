@@ -63,6 +63,17 @@ export async function resolveSession(token: string): Promise<{ user: SessionUser
   return { user, refreshed: stale };
 }
 
+/** For long-lived streams. Unlike resolveSession, it never extends the session. */
+export async function isSessionActive(token: string): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM sessions
+      WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()
+        AND created_at > now() - make_interval(days => $2)`,
+    [hashToken(token), env.SESSION_MAX_DAYS],
+  );
+  return rowCount === 1;
+}
+
 export function readCookie(req: Request, wanted: string): string | undefined {
   for (const pair of req.headers.cookie?.split(';') ?? []) {
     const [name, value] = pair.trim().split('=');

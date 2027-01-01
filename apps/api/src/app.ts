@@ -11,6 +11,7 @@ import { acceptInviteRouter, driveInviteRouter } from './modules/auth/inviteRout
 import { authRouter } from './modules/auth/routes.ts';
 import { companyRouter } from './modules/companies/routes.ts';
 import { driveRouter } from './modules/drives/routes.ts';
+import { driveStreamRouter } from './modules/events/routes.ts';
 import { driveImportRouter } from './modules/imports/routes.ts';
 import { driveScheduleRouter, interviewRouter } from './modules/interviews/routes.ts';
 
@@ -36,7 +37,7 @@ export function createApp(config: Env = env, google: GoogleProvider | null = cre
     requireDriveOwnership,
     driveInviteRouter(config.WEB_ORIGIN),
   );
-  app.use('/drives', requireAuth, driveRouter(), driveScheduleRouter(), driveImportRouter());
+  app.use('/drives', requireAuth, driveRouter(), driveScheduleRouter(), driveImportRouter(), driveStreamRouter());
   app.use('/interviews', requireAuth, interviewRouter());
   app.use('/companies', requireAuth, companyRouter());
 

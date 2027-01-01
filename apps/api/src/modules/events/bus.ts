@@ -24,7 +24,47 @@ export function publishDriveEvent(event: DriveEvent): void {
     .catch((err: Error) => console.error(`[redis] could not publish event ${event.seq}:`, err.message));
 }
 
+let subscriber: Redis | undefined;
+const listeners = new Map<string, Set<() => void>>();
+
+function subscriberConnection(): Redis {
+  if (!subscriber) {
+    subscriber = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 1 });
+    subscriber.on('error', (err) => console.error('[redis]', err.message));
+    subscriber.on('message', (channel: string) => {
+      for (const wake of listeners.get(channel) ?? []) wake();
+    });
+  }
+  return subscriber;
+}
+
+/**
+ * One Redis connection serves every stream in this process. If Redis is down the stream still
+ * opens, and catches up from Postgres on each heartbeat.
+ */
+export async function subscribeToDrive(driveId: string, wake: () => void): Promise<() => void> {
+  const channel = driveChannel(driveId);
+  const redis = subscriberConnection();
+  const wakers = listeners.get(channel) ?? new Set<() => void>();
+  listeners.set(channel, wakers.add(wake));
+  try {
+    await redis.subscribe(channel);
+  } catch (err) {
+    console.error('[redis] could not subscribe:', (err as Error).message);
+  }
+  return () => {
+    wakers.delete(wake);
+    if (wakers.size === 0 && listeners.get(channel) === wakers) {
+      listeners.delete(channel);
+      redis.unsubscribe(channel).catch(() => {});
+    }
+  };
+}
+
 export function closeBus(): void {
   publisher?.disconnect();
+  subscriber?.disconnect();
   publisher = undefined;
+  subscriber = undefined;
+  listeners.clear();
 }
