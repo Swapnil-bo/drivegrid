@@ -87,3 +87,22 @@ export const scheduleEntrySchema = interviewSchema.extend({
   studentName: z.string(),
 });
 export type ScheduleEntry = z.infer<typeof scheduleEntrySchema>;
+
+export const IMPORT_MODES = ['partial', 'strict'] as const;
+export type ImportMode = (typeof IMPORT_MODES)[number];
+
+export const importRowErrorSchema = z.object({
+  /** As a spreadsheet numbers it: the header is row 1. */
+  row: z.int().positive(),
+  column: z.string(),
+  value: z.string(),
+  reason: z.string(),
+});
+export type ImportRowError = z.infer<typeof importRowErrorSchema>;
+
+export const importResultSchema = z.object({
+  importedCount: z.int().min(0),
+  skippedCount: z.int().min(0),
+  errors: z.array(importRowErrorSchema),
+});
+export type ImportResult = z.infer<typeof importResultSchema>;
